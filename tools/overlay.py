@@ -206,7 +206,7 @@ class Index:
 
 # ------------------------------------------------------------------ make
 # Only what is named here goes into the overlay. The phone it comes from is somebody's own: everything else on it is theirs.
-KEEP_PKGS = frozenset("""apt7-key apt7-lib base bash bzip2 com.doublesix.appsize com.saurik.substrate.safemode coreutils-bin cydia cydia-lproj
+KEEP_PKGS = frozenset("""apt7-key apt7-lib base bash bzip2 com.doublesix.appsize com.saurik.substrate.safemode com.victorlobe.veteris com.victorlobe.veterishelper coreutils-bin cydia cydia-lproj
     darwintools debianutils diffutils dpkg findutils firmware-sbin gnupg grep gzip lzma mobilesubstrate ncurses openssh openssl org.thebigboss.repo.icons pam
     pam-modules preferenceloader readline sed shell-cmds system-cmds tar uikittools""".split())
 OURS = re.compile("(" + "|".join((
@@ -432,6 +432,22 @@ def make(a):
             ti.size = len(b)
             o.addfile(ti, io.BytesIO(b))
     print(json.dumps(stats), "entries", len(entries), "deletes", len(deletes), "overlay", os.path.getsize(a["out"]))
+
+
+def load(path):
+    """A finished overlay: its manifest, and its blobs by name. For the scripts in src/ that add to it"""
+    with tarfile.open(path) as t:
+        files = {m.name: t.extractfile(m).read() for m in t}
+    return json.loads(files.pop("manifest.json")), files
+
+
+def save(path, man, files):
+    with open(path + ".new", "wb") as f, gzip.GzipFile("", "wb", 6, f, 0) as z, tarfile.open(fileobj=z, mode="w") as o:
+        for name, b in [("manifest.json", json.dumps(man).encode()), *files.items()]:
+            ti = tarfile.TarInfo(name)
+            ti.size = len(b)
+            o.addfile(ti, io.BytesIO(b))
+    os.replace(path + ".new", path)
 
 
 # ------------------------------------------------------------------ apply

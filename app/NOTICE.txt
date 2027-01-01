@@ -22,5 +22,6 @@ Your Mac downloads these from where their authors publish them, and checks each 
 
   Apple's firmware, from Apple.
   Cydia, Cydia Substrate, PreferenceLoader and the packages they need, from saurik's and BigBoss's servers (list: files/packages.txt).
+  Veteris and Veteris Helper, from their maker's server, repo.victorlobe.me (same list).
     13 of their files are changed on your Mac to run on this phone. DoubleSix includes only the differences; Skeuse's tools/build_jb_bootstrap.py and src/port/build_cydia.py make them.
   The Mac tools irecovery, pzb, KPlooshFinder and iBoot64Patcher from SSHRD_Script, and img4, img4tool, kerneldiff, sshpass and libimobiledevice from Legacy iOS Kit by LukeZGD (list: files/mactools.txt).

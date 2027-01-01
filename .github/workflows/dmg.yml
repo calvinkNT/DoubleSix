@@ -1,0 +1,44 @@
+# Builds DoubleSix.dmg on GitHub's own Mac (app/build.sh), after the tests. The result is attached to the run, nothing is released.
+name: Build DoubleSix.dmg
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/build-dmg]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15-intel   # the app is for both kinds of Mac; the Apple silicon ones were not to be had
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python3 -m pip install -q pyimg4 pycryptodome numpy pillow zstandard
+      - run: for t in tools/test_*.py; do echo "== $t"; python3 "$t" || exit 1; done
+      - run: bash tools/test_steps.sh
+  dmg:
+    runs-on: macos-15-intel   # the app is for both kinds of Mac; the Apple silicon ones were not to be had
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Fetch the toolkit   # app/build.sh compares it with app/tools.sha256
+        run: |
+          git clone -q https://github.com/verygenericname/SSHRD_Script bin/SSHRD_Script
+          cd bin/SSHRD_Script
+          git checkout -q d99ec4a19172b87d80fd9dea25eabf39291425a0
+          git submodule update -q --init
+          ./sshrd.sh clean
+      - name: Build   # with a home folder of its own: build.sh refuses files that name the builder's, and PyPI's packages name /Users/runner, as they are made on GitHub's Macs too
+        run: |
+          export HOME="$RUNNER_TEMP/doublesix-home"; mkdir -p "$HOME"
+          bash app/build.sh
+          ! grep -rlF "$GITHUB_WORKSPACE" app/out/DoubleSix.app
+      - run: shasum -a 256 app/out/DoubleSix.dmg && ls -l app/out/DoubleSix.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DoubleSix
+          path: app/out/DoubleSix.dmg
+          if-no-files-found: error

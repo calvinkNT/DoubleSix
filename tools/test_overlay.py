@@ -85,4 +85,9 @@ with tarfile.open(rel) as o:   # what we publish
     for e in E:
         if e.get("how") == "whole": assert e["p"] not in listed or e["p"] == overlay.SSHD, e["p"]
         if e.get("how") == "whole": assert not overlay.apple_built(o.extractfile("blobs/%d" % e["blob"]).read()), e["p"]
+    P = {e["p"]: e for e in E}; text = lambda p: o.extractfile("blobs/%d" % P[p]["blob"]).read().decode(); debs = open(os.path.join(os.path.dirname(rel), "..", "files", "packages.txt")).read()
+    for n in ("com.victorlobe.veteris", "com.victorlobe.veterishelper"):   # preinstalled as Cydia would have done it, and every Mac is told where to get it
+        s, = [x for x in text(dp + "status").split("\n\n") if x.startswith("Package: %s\n" % n)]; v = s.split("\nVersion: ")[1].split("\n")[0]
+        assert "\nStatus: install ok installed\n" in s and "/%s_%s_iphoneos-arm.deb\n" % (n, v) in debs, n
+        for l in text(dp + "info/%s.list" % n).split("\n")[1:-1]: assert P[l[1:]].get("src", "package:").startswith("package:"), l
 print("overlay tests ok")
