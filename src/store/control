@@ -1,0 +1,12 @@
+Package: com.doublesix.appstorefix
+Name: App Store Fix for DoubleSix (beta)
+Version: 1.0~beta4
+Architecture: iphoneos-arm
+Depends: firmware (= 6.1.4), cy+model.iphone (= 7.2), mobilesubstrate (>= 0.9.5000), preferenceloader
+Conflicts: com.victorlobe.appstorefix, com.skyglow.itunesstorex, net.nekokawa.appstorefix, net.nekokawa.storeetcfix, net.nekokawa.storeloginfix, net.nekokawa.storesslfix
+Replaces: com.victorlobe.appstorefix
+Section: Tweaks
+Priority: optional
+Maintainer: DoubleSix
+Author: Victor Lobe, changed by DoubleSix
+Description: PRE-RELEASE, for testing only. Tries to make the App Store work again on iOS 6, with Apple's servers only. Sign in with a spare Apple ID. Based on AppStoreFix 3.3 by Victor Lobe.

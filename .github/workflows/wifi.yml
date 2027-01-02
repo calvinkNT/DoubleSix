@@ -1,0 +1,24 @@
+# Builds Wi-Fi Fix's package on GitHub's own Mac (src/wifi/build.sh), and puts it in the branch wifi-build, which only this writes to. Nothing is released.
+name: Build Wi-Fi Fix
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/webtest]
+    paths: [src/wifi/**, .github/workflows/wifi.yml]
+permissions:
+  contents: write   # for the branch wifi-build
+jobs:
+  deb:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash src/wifi/build.sh
+      - run: shasum -a 256 src/wifi/out/*.deb && otool -l src/wifi/work/ios*/deb/Library/MobileSubstrate/DynamicLibraries/*.dylib | grep sectname | sort | uniq -c
+      - name: Put it in the branch wifi-build
+        run: |
+          S=$RUNNER_TEMP/out; mkdir "$S"; cp src/wifi/out/*.deb "$S/"; cd "$S"; git init -q -b wifi-build; git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Wi-Fi Fix, built from ${GITHUB_SHA:0:7}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64)" push -q -f "https://github.com/$GITHUB_REPOSITORY.git" wifi-build
+        env:
+          TOKEN: ${{ github.token }}

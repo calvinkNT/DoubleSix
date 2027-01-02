@@ -1,0 +1,34 @@
+Package: com.doublesix.wififix7
+Name: Wi-Fi Fix for iOS 7
+Version: 1.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 7.0), firmware (<< 8.0), mobilesubstrate (>= 0.9.5000)
+Conflicts: com.doublesix.wififix
+Replaces: com.doublesix.wififix
+Section: Tweaks
+Priority: optional
+Maintainer: DoubleSix
+Author: DoubleSix
+Description: Lets iOS 7 join Wi-Fi networks set to WPA2/WPA3 mixed mode, which it refuses otherwise. It uses WPA2 there. Networks with WPA3 only still do not work.
+Filename: ./debs/com.doublesix.wififix7_1.0_iphoneos-arm.deb
+Size: 20392
+MD5sum: 4667b23cfa011e89ef4f015e2b275886
+SHA1: c467eb00994dd630d8fcec1c40d8952be81b4121
+SHA256: dd7303c50368cf395ebb392962ae3393b16e2c7213953a2be1271cba1de059d7
+
+Package: com.doublesix.wififix
+Name: Wi-Fi Fix for iOS 6
+Version: 1.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 6.0), firmware (<< 7.0), mobilesubstrate (>= 0.9.5000)
+Conflicts: cy+model.iphone (>= 7.0)
+Section: Tweaks
+Priority: optional
+Maintainer: DoubleSix
+Author: DoubleSix
+Description: Lets iOS 6 join Wi-Fi networks set to WPA2/WPA3 mixed mode, which it refuses otherwise. It uses WPA2 there. Networks with WPA3 only still do not work. Not needed on a DoubleSix iPhone 6, which has this built in.
+Filename: ./debs/com.doublesix.wififix_1.0_iphoneos-arm.deb
+Size: 14538
+MD5sum: 4269563b652c5078f5ba218b4f352cb7
+SHA1: b31fe46da353e76fdc1c81f88b12d813e08c6185
+SHA256: b9623ac7aa8c601df19787bc5b957aad7b7f37f2864290f4e5ce5188024f9b08

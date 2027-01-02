@@ -1,0 +1,4 @@
+#!/bin/sh
+# postrm: the tweak's file is gone; start the Wi-Fi service again without it. iOS starts it by itself once it has ended
+case "$1" in remove|purge) rm -f /var/run/wififix.pid; launchctl stop com.apple.wifid 2>/dev/null;; esac
+exit 0

@@ -1,0 +1,12 @@
+Package: com.doublesix.wififix7
+Name: Wi-Fi Fix for iOS 7
+Version: 1.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 7.0), firmware (<< 8.0), mobilesubstrate (>= 0.9.5000)
+Conflicts: com.doublesix.wififix
+Replaces: com.doublesix.wififix
+Section: Tweaks
+Priority: optional
+Maintainer: DoubleSix
+Author: DoubleSix
+Description: Lets iOS 7 join Wi-Fi networks set to WPA2/WPA3 mixed mode, which it refuses otherwise. It uses WPA2 there. Networks with WPA3 only still do not work.

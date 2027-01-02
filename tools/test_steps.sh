@@ -13,6 +13,11 @@ gate yes Activated "I OWN THIS" yes; gate no Activated "I OWN THIS" no; gate yes
 # the real boot step: missing boot files are made first, once
 got=$( deps() { :; }; say() { :; }; wait_dfu() { :; }; boot_files() { echo made; touch "$IMG/"{iBSS,iBEC,DeviceTree,kernelcache}.img4; }; boot_once() { [ -f "$IMG/kernelcache.img4" ]; }; set -e; boot; boot ) 2>&1; rm -f "$T/w/image/"*
 [ "$(echo $got)" = "The boot files are missing. Making them now. made bootx sent bootx sent" ] && echo "ok   makes missing boot files" || { bad=1; echo "FAIL makes missing boot files: $got"; }
+# after the exploit: sends nothing before the phone is back on USB, and nothing at all if it stays away
+back() { ( A=$1; echo 0 > "$T/n"; RD="$T/g"; mkdir -p "$RD/Darwin"; printf '#!/bin/sh\n' > "$RD/Darwin/gaster"; chmod 755 "$RD/Darwin/gaster"; sleep() { :; }; wait_stage() { :; }; IRECOVERY() { echo "sent after $(cat "$T/n")"; }
+    stage() { local n=$(($(cat "$T/n") + 1)); echo $n > "$T/n"; if [ $n = 1 ] || [ $n -gt "$A" ]; then echo dfu; fi; }; load_iboot "$IMG" ) 2>&1; }
+now=$(back 1) late=$(back 4) never=$(back 99)
+[ "$(echo $now)" = "-> exploit -> iBSS sent after 2 -> iBEC sent after 2" ] && case "$late" in *"plug it in again"*"sent after 5"*) ! case "$never" in *sent*) true;; *) false;; esac;; *) false;; esac && echo "ok   waits for the phone after the exploit" || { bad=1; echo "FAIL waits for the phone after the exploit: $now; $late; $never"; }
 # after the install, "Later" pressed: only the big files go, only with the app, and only if iOS 6 runs
 tidy() { ( DL="$T/c/download" IMG="$T/c/image" RD="$T/c/rd" DOUBLESIX_BIN=$1; mkdir -p "$DL" "$IMG" "$RD/"{sshramdisk,Darwin} "$T/c/modem_backup"; touch "$DL/a" "$IMG/"{root.tar,data.tar,iBSS.img4,iBEC.img4,DeviceTree.img4,kernelcache.img4} "$RD/sshramdisk/a" "$RD/Darwin/gaster" "$T/c/modem_backup/a"
     ios_version() { echo "$V"; }; boot() { :; }; V=$2; set -e; from 5 <<<no ) >/dev/null 2>&1; (cd "$T/c" && find . -type f | sort | tr '\n' ' '); }

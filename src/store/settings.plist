@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>entry</key><dict><key>cell</key><string>PSLinkCell</string><key>label</key><string>App Store Fix (beta)</string></dict>
+<key>title</key><string>App Store Fix</string>
+<key>items</key><array>
+<dict><key>cell</key><string>PSGroupCell</string><key>footerText</key><string>Apple has shut down Genius. Restart the App Store afterwards.</string></dict>
+<dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Hide Genius tab</string><key>key</key><string>HideGeniusTab</string><key>defaults</key><string>com.doublesix.appstorefix</string><key>default</key><false/></dict>
+<dict><key>cell</key><string>PSGroupCell</string><key>footerText</key><string>Writes what the Store does to /var/mobile/Library/AppStoreFix. Turn it on, repeat the problem, turn it off. Look through the log before you share it.</string></dict>
+<dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Debug log</string><key>key</key><string>DebugLogging</string><key>defaults</key><string>com.doublesix.appstorefix</string><key>PostNotification</key><string>com.doublesix.appstorefix/debuglogging</string><key>default</key><false/></dict>
+<dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Hide the report</string><key>key</key><string>HideReport</string><key>defaults</key><string>com.doublesix.appstorefix</string><key>default</key><false/></dict>
+<dict><key>cell</key><string>PSGroupCell</string><key>footerText</key><string>AppStoreFix by Victor Lobe, changed by DoubleSix to use Apple's servers only.</string></dict>
+</array></dict></plist>

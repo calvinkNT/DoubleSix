@@ -31,3 +31,5 @@ d5a2d17f76eb8d133d712401204da4f281127a9b929433f02b5d9541a64f7dd9 https://apt.sau
 33f5bf0ad1360c5a5134d95cb329fe80b30738caee064b613a5101d141afdbe9 https://apt.saurik.com/debs/system-cmds_433.8-14_iphoneos-arm.deb
 aab3c8563228b46e354eaffcead7eefe79d197a370d590952f37c6e99181941e https://apt.saurik.com/debs/tar_1.29-10_iphoneos-arm.deb
 6c8d484763f0fd83c70d9bd660d2a0daca6175b6898a624a3ca256f08d9399e0 https://apt.saurik.com/debs/uikittools_1.1.12_iphoneos-arm.deb
+0d0919d3d2ddc78e2756f66df94f70e264d59ec87c3d55b5c7ac3f0489865cd6 https://repo.victorlobe.me/debs/com.victorlobe.veterishelper_1.3.4_iphoneos-arm.deb
+1da04ad718671689e8155afbe0c579c44330442ce7e1f21de60e536061d68559 https://repo.victorlobe.me/debs/com.victorlobe.veteris_4.2.3_iphoneos-arm.deb

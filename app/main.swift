@@ -55,7 +55,7 @@ let says: [(String, String)] = [
     ("Saving the modem", "Reading FairPlay, activation and modem files"), ("Not everything could be read", "Looking for files from an earlier install"),
     ("Writing new partitions", "Writing the GPT"), ("Writing iOS 6", "Formatting the partitions (newfs_hfs)"),
     ("writing root.tar", "Writing root.tar"), ("writing data.tar", "Writing data.tar"), ("root entries", "Checking the file system (fsck_hfs)"),
-    ("iOS 6 is written", "Restarting the phone"), ("An error occurred, trying again", ""),
+    ("iOS 6 is written", "Restarting the phone"), ("An error occurred, trying again", ""), ("The phone is not back on USB yet", ""),
     ("Setting up Siri", "Connecting to the phone"), ("Waiting for the phone", ""), ("Siri is set up", "Setting up push notifications"), ("Siri: will not work", "Setting up push notifications"),
     ("Setting up GPS", "Connecting to Apple"), ("Asking Apple to sign", ""), ("Copying the modem software", ""), ("Apple signed the modem software", "Starting the modem"),
     ("Deleting the downloads", ""), ("GPS: set up", "Removing OpenSSH from the phone"), ("GPS is already set up", "Removing OpenSSH from the phone"),

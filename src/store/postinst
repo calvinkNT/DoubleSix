@@ -1,0 +1,11 @@
+#!/bin/sh
+# postinst: forget the Store's saved setup list, which may have come from another server, and start the Store's service again, with the tweak
+J=/System/Library/LaunchDaemons/com.apple.itunesstored.plist; L=/var/mobile/Library/Logs/skeuse_tweaks.log
+rm -rf /var/mobile/Library/Caches/com.apple.iTunesStore/ISURLBag /var/mobile/Library/AppStoreFix/service.plist
+for p in AppStore MobileStore Podcasts iBooks; do killall -9 "$p" 2>/dev/null; done
+[ -f /usr/lib/libgmalloc.dylib ] && /usr/libexec/doublesix_storejob on || echo "App Store Fix: the Store's service could not be set up"
+chown root:wheel "$J"; chmod 644 "$J"   # launchd wants it so
+n=$(grep -c 'itunesstored.*loaded DoubleSixStore' "$L" 2>/dev/null); launchctl unload "$J" 2>/dev/null; killall -9 itunesstored 2>/dev/null; launchctl load "$J"; launchctl start com.apple.itunesstored
+i=0; while [ $i -lt 8 ]; do sleep 1; i=$((i+1)); m=$(grep -c 'itunesstored.*loaded DoubleSixStore' "$L" 2>/dev/null); [ "${m:-0}" -gt "${n:-0}" ] && break; done
+if [ "${m:-0}" -gt "${n:-0}" ]; then echo "App Store Fix: LOADED in the Store's service"; else echo "App Store Fix: NOT LOADED in the Store's service. Restart the phone with Just Boot, then look again"; fi
+exit 0

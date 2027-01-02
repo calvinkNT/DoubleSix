@@ -1,0 +1,33 @@
+# Builds the web test app's package on GitHub's own Mac (src/web/build.sh), and puts it in the branch cydia-test as a Cydia source. Only this writes to that branch. Nothing is released.
+name: Build the web test app
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/webtest]
+    paths: [src/web/**, .github/workflows/web.yml]
+permissions:
+  contents: write   # for the branch cydia-test
+jobs:
+  deb:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q pillow
+      - run: bash src/web/build.sh
+      - run: shasum -a 256 src/web/out/*.deb && ls -l src/web/out src/web/work/deb/Applications/DoubleSixWeb.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DoubleSixWeb
+          path: src/web/out/*.deb
+          if-no-files-found: error
+      - name: Put it in the branch cydia-test
+        run: |
+          mkdir -p "$RUNNER_TEMP/source/debs"; cp src/web/out/*.deb "$RUNNER_TEMP/source/debs/"; python3 -I src/web/source.py "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"; git init -q -b cydia-test; git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Web test app, built from ${GITHUB_SHA:0:7}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64)" push -q -f "https://github.com/$GITHUB_REPOSITORY.git" cydia-test
+        env:
+          TOKEN: ${{ github.token }}

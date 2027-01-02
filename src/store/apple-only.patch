@@ -1,0 +1,419 @@
+diff --git a/ASFXBootstrapBridge.m b/ASFXBootstrapBridge.m
+index 62ff6e8..db99a61 100644
+--- a/ASFXBootstrapBridge.m
++++ b/ASFXBootstrapBridge.m
+@@ -2,7 +2,7 @@
+ #import "ASFXLog.h"
+ 
+ 
+-static NSString * const ASFXRelayMarker = @"com.victorlobe.appstorefix.storefront-relay";
++static NSString * const ASFXRelayMarker = @"com.doublesix.appstorefix.storefront-relay";
+ static const double ASFXCoreFoundationVersionIOS7 = 847.20;
+ 
+ 
+diff --git a/ASFXLog.h b/ASFXLog.h
+index 718ea43..62b1f78 100644
+--- a/ASFXLog.h
++++ b/ASFXLog.h
+@@ -10,3 +10,7 @@ FOUNDATION_EXPORT NSString *ASFXStoreErrorSummary(NSData *body);
+ FOUNDATION_EXPORT void ASFXInstallDebugLog(void);
+ FOUNDATION_EXPORT BOOL ASFXDebugLogEnabled(void);
+ FOUNDATION_EXPORT void ASFXWriteDebugLog(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
++
++FOUNDATION_EXPORT NSString *ASFXHidePrivateData(NSString *text);
++FOUNDATION_EXPORT void ASFXReportLine(NSString *line);
++FOUNDATION_EXPORT void ASFXInstallReport(void);
+diff --git a/ASFXLog.m b/ASFXLog.m
+index 56884b9..f679624 100644
+--- a/ASFXLog.m
++++ b/ASFXLog.m
+@@ -26,7 +26,7 @@ static NSString *ASFXReplace(NSString *text, NSString *pattern, NSString *replac
+     return [regex stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, [text length]) withTemplate:replacement];
+ }
+ 
+-static NSString *ASFXHidePrivateData(NSString *text) {
++NSString *ASFXHidePrivateData(NSString *text) {
+     text = ASFXReplace(text,
+         @"([?&;](?!(?:id|ids|mt|media|entity|cc|l|genreId|popId|submit|clientApplication|salableAdamId|appExtVrsId|productType|version)=)[^=&?;\\s\"]+=)[^&;\\s\"<>]*",
+         @"$1***");
+@@ -127,6 +127,7 @@ void ASFXLog(NSString *format, ...) {
+     va_end(arguments);
+ 
+     NSLog(@"[AppStoreFix] %@", message);
++    ASFXReportLine(message);
+     if (ASFXLogEnabled) ASFXAppendToLog(message);
+ }
+ 
+@@ -216,6 +217,6 @@ void ASFXInstallDebugLog(void) {
+     ASFXReloadLogSetting();
+     [NSURLProtocol registerClass:[ASFXRequestLogger class]];
+     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, ASFXLogSettingChanged,
+-                                    CFSTR("com.victorlobe.appstorefix/debuglogging"), NULL,
++                                    CFSTR("com.doublesix.appstorefix/debuglogging"), NULL,
+                                     CFNotificationSuspensionBehaviorDeliverImmediately);
+ }
+diff --git a/ASFXLoginRelay.m b/ASFXLoginRelay.m
+index a142e38..e38f771 100644
+--- a/ASFXLoginRelay.m
++++ b/ASFXLoginRelay.m
+@@ -441,7 +441,7 @@ static void ASFXLoginStreamEvent(CFReadStreamRef stream, CFStreamEventType event
+ 
+ #ifdef DEBUG
+ - (BOOL)simulateFailure:(ASFXLoginAttempt *)attempt {
+-    NSString *name = [NSString stringWithContentsOfFile:@"/var/mobile/Library/Preferences/com.victorlobe.appstorefix.logintest"
++    NSString *name = [NSString stringWithContentsOfFile:@"/var/mobile/Library/Preferences/com.doublesix.appstorefix.logintest"
+                                                encoding:NSUTF8StringEncoding
+                                                   error:NULL];
+     name = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+diff --git a/ASFXReport.m b/ASFXReport.m
+new file mode 100644
+index 0000000..ec5d91d
+--- /dev/null
++++ b/ASFXReport.m
+@@ -0,0 +1,78 @@
++// DoubleSix: for the test versions. 12 seconds after the App Store opens it shows what worked and what failed, to take a picture of.
++// The Store's background service cannot show anything, so it leaves its part in a file.
++#import "ASFXLog.h"
++#import "ASFXStoreCompatibility.h"
++#import <objc/message.h>
++#import <errno.h>
++#import <signal.h>
++#import <sys/stat.h>
++#import <unistd.h>
++
++static NSString *const ASFXServiceReport = @"/var/mobile/Library/AppStoreFix/service.plist";
++static NSMutableArray *ASFXLines;
++static NSMutableArray *ASFXTests;
++
++static BOOL ASFXIsService(void) { return [[[NSProcessInfo processInfo] processName] isEqualToString:@"itunesstored"]; }
++
++static void ASFXSaveService(void) {   // with ASFXLines locked
++    mkdir("/var/mobile/Library/AppStoreFix", 0755);
++    [[NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:getpid()], @"pid", @ASFX_VERSION, @"version", ASFXLines, @"lines", nil] writeToFile:ASFXServiceReport atomically:YES];
++}
++
++void ASFXReportLine(NSString *line) {
++    line = ASFXHidePrivateData(line);
++    if (line == nil || ASFXLines == nil) return;
++    if ([line length] > 150) line = [[line substringToIndex:150] stringByAppendingString:@"..."];
++    @synchronized(ASFXLines) {
++        if ([ASFXLines containsObject:line]) return;
++        [ASFXLines addObject:line];
++        if ([ASFXLines count] > 7) [ASFXLines removeObjectAtIndex:3];   // the first ones say how it began
++        if (ASFXIsService()) ASFXSaveService();
++    }
++}
++
++static void ASFXTest(NSString *name, NSString *address) {
++    dispatch_async(dispatch_get_global_queue(0, 0), ^{
++        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:address] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:9];
++        NSHTTPURLResponse *response = nil;
++        NSError *error = nil;
++        NSData *data = [NSURLConnection sendSynchronousRequest:request returningResponse:&response error:&error];
++        NSString *result = data != nil ? [NSString stringWithFormat:@"OK %ld, %lu bytes", (long)[response statusCode], (unsigned long)[data length]] : [NSString stringWithFormat:@"FAILED %@ %ld", [error domain], (long)[error code]];
++        @synchronized(ASFXTests) { [ASFXTests addObject:[NSString stringWithFormat:@"%@: %@", name, result]]; }
++    });
++}
++
++static NSString *ASFXReportText(void) {
++    NSMutableString *text = [NSMutableString string];
++    @synchronized(ASFXTests) { [text appendFormat:@"%@\n", [ASFXTests count] != 0 ? [ASFXTests componentsJoinedByString:@"\n"] : @"no test finished"]; }
++    [text appendFormat:@"Date: %@\n", [NSDate date]];
++    NSDictionary *service = [NSDictionary dictionaryWithContentsOfFile:ASFXServiceReport];
++    int pid = [[service objectForKey:@"pid"] intValue];
++    BOOL running = pid > 0 && (kill(pid, 0) == 0 || errno == EPERM);
++    [text appendFormat:@"\nSERVICE: %@\n", service == nil ? @"tweak NOT LOADED" : [NSString stringWithFormat:@"%@, %@", [service objectForKey:@"version"], running ? @"running" : @"ended"]];
++    for (NSString *line in [service objectForKey:@"lines"]) [text appendFormat:@"- %@\n", line];
++    [text appendString:@"\nAPP:\n"];
++    @synchronized(ASFXLines) { for (NSString *line in ASFXLines) [text appendFormat:@"- %@\n", line]; }
++    return text;
++}
++
++static void ASFXAppStarted(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
++    if (ASFXPreferenceEnabled(@"HideReport")) return;
++    ASFXTest(@"Internet", @"http://captive.apple.com/hotspot-detect.html");
++    ASFXTest(@"Setup list", @"https://init.itunes.apple.com/bag.xml?ix=2");
++    ASFXTest(@"Store", @"https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewGrouping?id=25204&mt=8");
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
++        Class alertClass = NSClassFromString(@"UIAlertView");
++        id alert = ((id (*)(id, SEL, id, id, id, id, id))objc_msgSend)([alertClass alloc], NSSelectorFromString(@"initWithTitle:message:delegate:cancelButtonTitle:otherButtonTitles:"),
++            [NSString stringWithFormat:@"App Store Fix %@", @ASFX_VERSION], ASFXReportText(), nil, @"Close", nil);
++        ((void (*)(id, SEL))objc_msgSend)(alert, NSSelectorFromString(@"show"));
++    });
++}
++
++void ASFXInstallReport(void) {
++    ASFXLines = [[NSMutableArray alloc] init];
++    ASFXTests = [[NSMutableArray alloc] init];
++    if (ASFXIsService()) { @synchronized(ASFXLines) { ASFXSaveService(); } return; }
++    if (![[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.AppStore"]) return;
++    CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenter(), NULL, ASFXAppStarted, CFSTR("UIApplicationDidFinishLaunchingNotification"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
++}
+diff --git a/ASFXStoreCompatibility.h b/ASFXStoreCompatibility.h
+index 67526a0..daff6f4 100644
+--- a/ASFXStoreCompatibility.h
++++ b/ASFXStoreCompatibility.h
+@@ -6,7 +6,8 @@ FOUNDATION_EXPORT void ASFXRememberBagStoreFront(id value);
+ FOUNDATION_EXPORT NSString *ASFXDefaultStoreFront(void);
+ FOUNDATION_EXPORT NSMutableURLRequest *ASFXPrepareStoreRequest(NSMutableURLRequest *request);
+ FOUNDATION_EXPORT NSDictionary *ASFXPrepareStoreSectionsDictionary(NSDictionary *dictionary);
+-FOUNDATION_EXPORT BOOL ASFXLooksLikeStoreURLBagData(id data);
++FOUNDATION_EXPORT BOOL ASFXIsAppleStoreURL(NSURL *url);
++FOUNDATION_EXPORT NSDictionary *ASFXStoreBagFromApple(NSDictionary *envelope, NSURL *source);
+ FOUNDATION_EXPORT NSMutableURLRequest *ASFXRewriteAuthenticateRequest(NSMutableURLRequest *request);
+ FOUNDATION_EXPORT NSMutableURLRequest *ASFXNativeFastRequest(NSMutableURLRequest *request);
+ FOUNDATION_EXPORT NSURLRequest *ASFXOriginalAuthenticateRequest(NSURLRequest *request);
+diff --git a/ASFXStoreCompatibility.m b/ASFXStoreCompatibility.m
+index 896b853..cefcaab 100644
+--- a/ASFXStoreCompatibility.m
++++ b/ASFXStoreCompatibility.m
+@@ -27,13 +27,6 @@ NSURL *ASFXStoreURLForRequest(NSURL *url) {
+         return url;
+     }
+ 
+-
+-
+-    NSString *scheme = [[url scheme] lowercaseString];
+-    if ([scheme isEqualToString:@"http"]) {
+-        return url;
+-    }
+-
+     NSMutableString *rewritten = [NSMutableString stringWithString:@"https://init.itunes.apple.com"];
+     [rewritten appendString:path ?: @"/"];
+ 
+@@ -233,7 +226,7 @@ static NSData *ASFXPlistDataFromMultipart(NSData *body, NSString *contentType) {
+     return [NSPropertyListSerialization dataFromPropertyList:dict format:NSPropertyListXMLFormat_v1_0 errorDescription:&error];
+ }
+ 
+-static NSString *const ASFXOriginalLoginKey = @"com.victorlobe.appstorefix.original-login";
++static NSString *const ASFXOriginalLoginKey = @"com.doublesix.appstorefix.original-login";
+ 
+ // From Pod's PR #9. Thank you Pod
+ NSMutableURLRequest *ASFXNativeFastRequest(NSMutableURLRequest *request) {
+@@ -294,7 +287,7 @@ NSMutableURLRequest *ASFXRewriteAuthenticateRequest(NSMutableURLRequest *request
+ 
+ BOOL ASFXPreferenceEnabled(NSString *key) {
+     NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:
+-        @"/var/mobile/Library/Preferences/com.victorlobe.appstorefix.plist"];
++        @"/var/mobile/Library/Preferences/com.doublesix.appstorefix.plist"];
+     return [[prefs objectForKey:key] boolValue];
+ }
+ 
+@@ -398,62 +391,27 @@ NSDictionary *ASFXPrepareStoreSectionsDictionary(NSDictionary *dictionary) {
+     return filtered;
+ }
+ 
+-static BOOL ASFXDictionaryLooksLikeStoreBag(NSDictionary *dictionary) {
+-    if (dictionary == nil) {
+-        return NO;
+-    }
+-
+-    NSArray *markers = @[
+-        @"certs",
+-        @"protocols",
+-        @"urls",
+-        @"storefront",
+-        @"storefront-version",
+-        @"country-code"
+-    ];
+-    for (NSString *key in markers) {
+-        if ([dictionary objectForKey:key] != nil) {
+-            return YES;
+-        }
+-    }
+-    
+-    return NO;
++// DoubleSix: the Store's setup list ("URL bag") says where sign-ins and purchases go, so it has to come from Apple. iOS 6 checked that with a certificate
++// sent along with it. Apple now sends that certificate damaged, and it ran out in 2018. So a list counts only when it was fetched from Apple over https,
++// where iOS checks who answered, and when what it says about passwords and purchases stays with Apple.
++BOOL ASFXIsAppleStoreURL(NSURL *url) {
++    NSString *host = [[url host] lowercaseString];
++    return [[[url scheme] lowercaseString] isEqualToString:@"https"] && ([host isEqualToString:@"itunes.apple.com"] || [host hasSuffix:@".itunes.apple.com"]);
+ }
+ 
+-BOOL ASFXLooksLikeStoreURLBagData(id data) {
+-    if ([data isKindOfClass:[NSDictionary class]]) {
+-        return ASFXDictionaryLooksLikeStoreBag((NSDictionary *)data);
+-    }
+-
+-    if (![data isKindOfClass:[NSData class]]) {
+-        return NO;
+-    }
+-
+-    NSData *bytes = (NSData *)data;
+-    if (!bytes.length) {
+-        return NO;
+-    }
+-
+-    NSString *error = nil;
+-    id propertyList = [NSPropertyListSerialization propertyListFromData:bytes
+-                                                         mutabilityOption:NSPropertyListImmutable
+-                                                                   format:NULL
+-                                                         errorDescription:&error];
+-    if ([propertyList isKindOfClass:[NSDictionary class]] && ASFXDictionaryLooksLikeStoreBag(propertyList)) {
+-        return YES;
+-    }
+-    
+-
+-    NSString *text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
+-    BOOL hasAppleURL = [text rangeOfString:@"itunes.apple.com"
+-                                   options:NSCaseInsensitiveSearch].location != NSNotFound;
+-    BOOL hasBagField = [text rangeOfString:@"storefront"
+-                                   options:NSCaseInsensitiveSearch].location != NSNotFound ||
+-                       [text rangeOfString:@"certs"
+-                                   options:NSCaseInsensitiveSearch].location != NSNotFound;
+-    if (hasAppleURL && hasBagField) {
+-        return YES;
+-    }
+-
+-    return NO;
++NSDictionary *ASFXStoreBagFromApple(NSDictionary *envelope, NSURL *source) {
++    if (!ASFXIsAppleStoreURL(source) || ![envelope isKindOfClass:[NSDictionary class]]) return nil;
++    NSData *data = [envelope objectForKey:@"bag"];
++    if (![data isKindOfClass:[NSData class]]) return nil;
++    NSDictionary *bag = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL];
++    if (![bag isKindOfClass:[NSDictionary class]]) return nil;
++    for (NSString *key in [NSArray arrayWithObjects:@"authenticateAccount", @"buyProduct", nil]) {
++        NSString *value = [bag objectForKey:key];
++        if (![value isKindOfClass:[NSString class]] || !ASFXIsAppleStoreURL([NSURL URLWithString:value])) return nil;
++    }
++    // Apple names auth/v1/native/fast here, which wants a request iOS 6 does not write. This is the address the same list gives to iTunes on a computer;
++    // ASFXLoginRelay goes on to native/fast, with the request rewritten, when it fails.
++    NSMutableDictionary *result = [bag mutableCopy];
++    [result setObject:@"https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate" forKey:@"authenticateAccount"];
++    return result;
+ }
+diff --git a/Tweak.x b/Tweak.x
+index 79407d7..ad04d29 100644
+--- a/Tweak.x
++++ b/Tweak.x
+@@ -8,6 +8,40 @@
+ #import "ASFXStoreCompatibility.h"
+ 
+ 
++// DoubleSix: Apple's servers use certificates of DigiCert's roots of August 2013, which iOS 6.1.4 is too old to know. Only when iOS does not trust a server is it
++// asked again with these two roots added. Names, dates and signatures are checked as before, and only the Store's programs load this.
++#import "roots.h"
++static NSString *const ASFXBagCertificateKey = @"com.doublesix.appstorefix.bag-certificate";
++static OSStatus (*ASFXOriginalTrustEvaluate)(SecTrustRef trust, SecTrustResultType *result);
++
++static NSArray *ASFXRoots(void) {
++    static NSArray *roots = nil;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        NSMutableArray *list = [NSMutableArray array];
++        NSData *data[] = {[NSData dataWithBytes:g2_der length:g2_der_len], [NSData dataWithBytes:g3_der length:g3_der_len]};
++        for (int i = 0; i < 2; i++) {
++            SecCertificateRef certificate = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)data[i]);
++            if (certificate != NULL) [list addObject:(__bridge_transfer id)certificate];
++        }
++        roots = list;
++    });
++    return roots;
++}
++
++static OSStatus ASFXTrustEvaluate(SecTrustRef trust, SecTrustResultType *result) {
++    OSStatus status = ASFXOriginalTrustEvaluate(trust, result);
++    if (status != errSecSuccess || trust == NULL || result == NULL || *result != kSecTrustResultRecoverableTrustFailure) return status;
++    if ([[[NSThread currentThread] threadDictionary] objectForKey:ASFXBagCertificateKey] != nil) return status;   // not a server: has to be signed by the Store's own root
++    SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)ASFXRoots());
++    SecTrustSetAnchorCertificatesOnly(trust, false);
++    status = ASFXOriginalTrustEvaluate(trust, result);
++    NSString *name = nil;
++    if (SecTrustGetCertificateCount(trust) > 0) name = (__bridge_transfer NSString *)SecCertificateCopySubjectSummary(SecTrustGetCertificateAtIndex(trust, 0));
++    ASFXLog(@"certificate of %@ with DigiCert's newer roots: status=%d result=%d", name, (int)status, (int)*result);
++    return status;
++}
++
+ static OSStatus (*ASFXOriginalSSLHandshake)(SSLContextRef context);
+ 
+ static OSStatus ASFXSSLHandshake(SSLContextRef context) {
+@@ -80,9 +114,11 @@ static NSURLRequest *ASFXFinalRewrite(NSURLRequest *request) {
+ @end
+ 
+ %ctor {
++    ASFXInstallReport();
+     [ASFXBootstrapBridge install];
+     [ASFXLoginRelay install];
+     ASFXInstallDebugLog();
++    MSHookFunction((void *)SecTrustEvaluate, (void *)ASFXTrustEvaluate, (void **)&ASFXOriginalTrustEvaluate);
+     MSHookFunction((void *)SSLHandshake,
+                    (void *)ASFXSSLHandshake,
+                    (void **)&ASFXOriginalSSLHandshake);
+@@ -151,6 +187,7 @@ static NSURLRequest *ASFXFinalRewrite(NSURLRequest *request) {
+ 
+ - (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
+     ASFXDebugLog(@"%@ connection failed: %@", [self class], ASFXErrorSummary(error));
++    ASFXReportLine([NSString stringWithFormat:@"%@ connection: %@ %ld %@", [self class], [error domain], (long)[error code], [[[error userInfo] objectForKey:@"NSErrorFailingURLKey"] host]]);
+     %orig;
+ }
+ 
+@@ -160,6 +197,7 @@ static NSURLRequest *ASFXFinalRewrite(NSURLRequest *request) {
+ 
+ - (void)setError:(NSError *)error {
+     if (error != nil) ASFXDebugLog(@"%@ error: %@", [self class], ASFXErrorSummary(error));
++    if (error != nil) ASFXReportLine([NSString stringWithFormat:@"%@: %@ %ld", [self class], [error domain], (long)[error code]]);
+     %orig;
+ }
+ 
+@@ -302,21 +340,53 @@ static void ASFXLogPageResponse(NSURLResponse *response) {
+ 
+ %end
+ 
+-%hook ISCertificate
++// DoubleSix: instead of accepting any list that looks right, see ASFXStoreBagFromApple
++@interface ISURLBag : NSObject
++- (void)_setDictionary:(NSDictionary *)dictionary;
++@end
+ 
+-- (BOOL)checkData:(id)data againstSignature:(id)signature {
+-    if (ASFXLooksLikeStoreURLBagData(data)) {
+-        ASFXLog(@"accepted Store URL bag signature");
+-        return YES;
+-    }
++static NSString *const ASFXBagSourceKey = @"com.doublesix.appstorefix.bag-source";
+ 
++%hook ISCertificate
++
++- (BOOL)isValid {
++    NSMutableDictionary *thread = [[NSThread currentThread] threadDictionary];
++    [thread setObject:@"1" forKey:ASFXBagCertificateKey];
+     BOOL valid = %orig;
+-    ASFXDebugLog(@"signature check: %@", valid ? @"valid" : @"invalid");
++    [thread removeObjectForKey:ASFXBagCertificateKey];
+     return valid;
+ }
+ 
+ %end
+ 
++%hook ISLoadURLBagOperation
++
++- (void)operation:(id)operation finishedWithOutput:(id)output {
++    NSURLResponse *response = [operation respondsToSelector:@selector(response)] ? [operation performSelector:@selector(response)] : nil;
++    NSMutableDictionary *thread = [[NSThread currentThread] threadDictionary];
++    if ([response URL] != nil) [thread setObject:[response URL] forKey:ASFXBagSourceKey];
++    %orig;
++    [thread removeObjectForKey:ASFXBagSourceKey];
++}
++
++%end
++
++%hook ISURLBag
++
++- (BOOL)_loadFromSignedDictionary:(NSDictionary *)dictionary returningError:(NSError **)error {
++    NSURL *source = [[[NSThread currentThread] threadDictionary] objectForKey:ASFXBagSourceKey];
++    NSDictionary *bag = ASFXStoreBagFromApple(dictionary, source);
++    if (bag == nil) {
++        ASFXLog(@"Store URL bag from %@ left to Apple's own check", [source host]);
++        return %orig;
++    }
++    ASFXLog(@"Store URL bag accepted from %@", [source host]);
++    [self _setDictionary:bag];
++    return YES;
++}
++
++%end
++
+ %hook SUSectionsResponse
+ 
+ - (id)_newSectionsFromDictionary:(NSDictionary *)dictionary {

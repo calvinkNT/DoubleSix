@@ -1,0 +1,8 @@
+#!/bin/sh
+# postinst: start the Wi-Fi service again, with the tweak, and have that looked after at every boot
+J=/Library/LaunchDaemons/com.doublesix.wififix.plist
+chown root:wheel "$J"; chmod 644 "$J"
+echo "Wi-Fi goes off for a moment."
+/usr/bin/wififix restart; /usr/bin/wififix check
+launchctl unload "$J" 2>/dev/null; launchctl load "$J"
+exit 0

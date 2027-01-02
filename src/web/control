@@ -1,0 +1,10 @@
+Package: com.doublesix.web
+Name: DoubleSix Web (beta)
+Version: 1.1~beta2
+Architecture: iphoneos-arm
+Depends: firmware (= 6.1.4), cy+model.iphone (= 7.2)
+Section: Applications
+Priority: optional
+Maintainer: DoubleSix
+Author: DoubleSix
+Description: PRE-RELEASE, for testing only. Web pages drawn by iOS 10's web engine, on iOS 6. Expect crashes and sites that look wrong. It changes nothing in Safari.

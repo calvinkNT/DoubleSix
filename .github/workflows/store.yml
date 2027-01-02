@@ -1,0 +1,24 @@
+# Builds App Store Fix's package on GitHub's own Mac (src/store/build.sh), and puts it in the branch store-build, which only this writes to. Nothing is released.
+name: Build App Store Fix
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/webtest]
+    paths: [src/store/**, .github/workflows/store.yml]
+permissions:
+  contents: write   # for the branch store-build
+jobs:
+  deb:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash src/store/build.sh
+      - run: shasum -a 256 src/store/out/*.deb && otool -l src/store/work/deb/Library/MobileSubstrate/DynamicLibraries/*.dylib | grep sectname | sort | uniq -c
+      - name: Put it in the branch store-build
+        run: |
+          S=$RUNNER_TEMP/out; mkdir "$S"; cp src/store/out/*.deb "$S/"; cd "$S"; git init -q -b store-build; git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "App Store Fix, built from ${GITHUB_SHA:0:7}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64)" push -q -f "https://github.com/$GITHUB_REPOSITORY.git" store-build
+        env:
+          TOKEN: ${{ github.token }}

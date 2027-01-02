@@ -1,0 +1,11 @@
+Package: com.doublesix.wififix
+Name: Wi-Fi Fix for iOS 6
+Version: 1.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 6.0), firmware (<< 7.0), mobilesubstrate (>= 0.9.5000)
+Conflicts: cy+model.iphone (>= 7.0)
+Section: Tweaks
+Priority: optional
+Maintainer: DoubleSix
+Author: DoubleSix
+Description: Lets iOS 6 join Wi-Fi networks set to WPA2/WPA3 mixed mode, which it refuses otherwise. It uses WPA2 there. Networks with WPA3 only still do not work. Not needed on a DoubleSix iPhone 6, which has this built in.
